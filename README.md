@@ -22,7 +22,7 @@ Created by Patrick Grabner
 
 ## Benutzung
 
-1. `index.html` im Browser öffnen.
+1. `[index.html](https://softwaregrab.github.io/sitzplanplaner/)` im Browser öffnen.
 2. Tab **Raum**: Reihen, Breite und Tische einstellen.
 3. Tab **Schüler**: Schüler anlegen und Regeln bzw. Wünsche eintragen.
 4. Tab **Sitzplan**: „Zufällig neu verteilen“, bei Bedarf von Hand anpassen, dann drucken.
