@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sitzplan-Planer</title>
+<style id="css">
+:root{--bg:#f6f5f1;--card:#fff;--ink:#22252a;--mute:#6b7078;--line:#d9d6cc;--acc:#2f5d8a;--acc-d:#244a6f;--bad:#c0392b;--ok:#2e7d4f;--m:#dbe9f7;--w:#f9dde8;--d:#e7e3f4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{max-width:1280px;margin:0 auto;padding:14px}
+header h1{margin:0;font-size:22px}
+header .sub{color:var(--mute);font-size:13px;margin-bottom:10px}
+#tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin-bottom:14px;flex-wrap:wrap}
+.tab{border:0;background:none;padding:9px 16px;font:inherit;cursor:pointer;color:var(--mute);border-bottom:3px solid transparent;margin-bottom:-2px}
+.tab.active{color:var(--acc);border-color:var(--acc);font-weight:600}
+button,select,input,textarea{font:inherit}
+.btn{border:1px solid var(--line);background:var(--card);padding:7px 12px;border-radius:8px;cursor:pointer;color:var(--ink)}
+.btn:hover{border-color:var(--acc)}
+.btn.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.btn.pri:hover{background:var(--acc-d)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.sm{padding:3px 8px;font-size:13px}
+input[type=text],input[type=number],select,textarea{border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:#fff;color:var(--ink)}
+textarea{width:100%;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.card h3{margin:0 0 8px;font-size:15px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.grow{flex:1}
+.hint{color:var(--mute);font-size:12.5px}
+.status{padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600}
+.status.ok{background:#e3f3ea;color:var(--ok)}
+.status.warn{background:#fbe6e3;color:var(--bad)}
+.status.info{background:#fff3d6;color:#8a6200}
+.layout{display:grid;grid-template-columns:1fr 280px;gap:14px;align-items:start}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}
+.scroll{overflow-x:auto}
+/* Plan */
+.plan{display:flex;flex-direction:column;align-items:center;gap:12px;padding:6px;min-width:min-content}
+.board{background:#3d5a4a;color:#fff;border-radius:6px;padding:6px 60px;font-size:13px;letter-spacing:.08em}
+.prow{display:flex;align-items:center;gap:0}
+.rlabel{width:26px;color:var(--mute);font-size:12px;text-align:right;padding-right:6px;flex:none}
+.tbl{display:flex;border:2px solid #8f8b7e;border-radius:8px;background:#e9e6dc;padding:2px;gap:2px;margin-right:18px}
+.tbl.nogap{margin-right:4px}
+.seat{position:relative;width:var(--sw,92px);min-height:46px;border-radius:5px;background:#fff;border:2px solid transparent;display:flex;align-items:center;justify-content:center;text-align:center;padding:3px 14px 3px 4px;font-size:13px;line-height:1.15;cursor:pointer;user-select:none;word-break:break-word;overflow:hidden}
+.seat.empty{border:2px dashed #b9b5a8;background:#f4f2ea;color:#aaa}
+.seat.g-m{background:var(--m)}.seat.g-w{background:var(--w)}.seat.g-d{background:var(--d)}
+.seat.bad{border-color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}
+.seat.sel{border-color:var(--acc);box-shadow:0 0 0 3px #2f5d8a55}
+.seat.over{outline:3px dashed var(--acc)}
+.seat .lock{position:absolute;right:1px;top:0;font-size:11px;opacity:.25;cursor:pointer}
+.seat:hover .lock,.seat .lock.on{opacity:1}
+.seat .warn{position:absolute;left:2px;bottom:0;font-size:10px;color:var(--bad)}
+.pool{display:flex;flex-wrap:wrap;gap:6px;min-height:40px}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:999px;background:#eee;font-size:13px;border:2px solid transparent;cursor:pointer}
+.chip.g-m{background:var(--m)}.chip.g-w{background:var(--w)}.chip.g-d{background:var(--d)}
+.chip.sel{border-color:var(--acc)}
+.chip.rev{opacity:.6;font-style:italic}
+.seat.rep{box-shadow:inset 0 0 0 2px #e6a100}
+ul.reps{margin:0;padding-left:18px;font-size:13px;color:#8a5a00}
+ul.reps li{margin-bottom:4px}
+.hist{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px}
+.chip.wish{border-color:#2e7d4f55}
+ul.wishes{margin:0;padding-left:18px;font-size:13px;color:#8a6200}
+ul.wishes li{margin-bottom:4px}
+.chip button{border:0;background:none;cursor:pointer;padding:0 0 0 2px;color:var(--mute)}
+ul.issues{margin:0;padding-left:18px;font-size:13px}
+ul.issues li{margin-bottom:4px;color:var(--bad)}
+/* Schüler */
+.stu{display:grid;grid-template-columns:minmax(130px,1.2fr) 100px 120px 150px 1.6fr 1.6fr 36px;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)}
+.stu:last-child{border:0}
+.stu select,.stu input{width:100%}
+.avoidbox{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.fld{display:flex;flex-direction:column;gap:3px;min-width:0}
+.cap{font-size:11px;color:var(--mute);font-weight:600}
+.stu .del{align-self:end}
+.avoidbox select{width:auto;max-width:170px}
+.stuhead{font-size:12px;color:var(--mute);font-weight:600}
+@media(max-width:820px){.stu{grid-template-columns:1fr 1fr}.stu>*:nth-child(1){grid-column:1/-1}.stu>*:nth-child(5),.stu>*:nth-child(6){grid-column:1/-1}}
+/* Raum */
+.rowed{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}
+.rowed:last-child{border:0}
+.tchip{display:inline-flex;align-items:center;gap:4px;background:#e9e6dc;border:1px solid #bdb9aa;border-radius:8px;padding:3px 6px;font-size:13px}
+.tchip label{font-size:11px;color:var(--mute);display:flex;align-items:center;gap:2px}
+.tchip button{border:0;background:none;cursor:pointer;padding:0 2px}
+.num{width:70px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#22252a;color:#fff;padding:9px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:9}
+#toast.show{opacity:1}
+/* Druck */
+#printArea{display:none}
+.ptitle{font-size:22px;font-weight:700;margin:0 0 2px;text-align:center}
+.psub{font-size:12px;color:#666;text-align:center;margin-bottom:10px}
+.printing .seat{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@media print{
+ @page{size:A4 landscape;margin:10mm}
+ body{background:#fff}
+ body>*:not(#printArea){display:none!important}
+ #printArea{display:block!important}
+ .seat,.board,.tbl{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+body.printdoc #printArea{display:block!important}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>🪑 Sitzplan-Planer</h1><div class="sub">created by Patrick Grabner</div></header>
+  <nav id="tabs"></nav>
+  <main id="view"></main>
+</div>
+<div id="toast"></div>
+<div id="printArea"></div>
+
+<script>
+/* ---------- Hilfen ---------- */
+const $ = s => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 9);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rand = n => Math.floor(Math.random() * n);
+const GL = {m: 'Junge', w: 'Mädchen', d: 'divers'};
+const TN = {1: 'Einzel', 2: 'Doppel', 3: 'Dreier'};
+
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, '');
+    else e.setAttribute(k, v);
+  }
+  for (const c of kids.flat(Infinity)) {
+    if (c == null || c === false) continue;
+    e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  return e;
+}
+function opt(value, label, selected) { return h('option', {value, selected: !!selected}, label); }
+let toastT;
+function toast(t) {
+  const el = $('#toast'); el.textContent = t; el.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+/* ---------- Zustand ---------- */
+function fillRow(w, size) {
+  const r = []; let rem = w;
+  while (rem >= size) { r.push({id: uid(), size, gap: true}); rem -= size; }
+  if (rem > 0) r.push({id: uid(), size: rem, gap: true});
+  return r;
+}
+function defaultState() {
+  const cfg = {rows: 4, maxWidth: 8, frontRows: 2};
+  return {title: '', cfg, layout: Array.from({length: cfg.rows}, () => fillRow(cfg.maxWidth, 2)), students: [], assign: {}, locked: {}, history: []};
+}
+let state = defaultState();
+let tab = 'plan';
+let sel = null; // {k:'seat'|'stu', v}
+const LS = 'sitzplan-v1';
+function save() { try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) {} }
+function load() {
+  try { const s = localStorage.getItem(LS); if (s) { state = normalize(JSON.parse(s)); } } catch (e) {}
+}
+
+function normalize(o) {
+  if (!o || !Array.isArray(o.students) || !Array.isArray(o.layout)) throw new Error('Datei enthält keinen Sitzplan (students/layout fehlen).');
+  const ids = new Set();
+  const students = o.students.map(s => {
+    let id = String(s.id || uid()); while (ids.has(id)) id = uid(); ids.add(id);
+    return {id, name: String(s.name || '?'), gender: ['m', 'w', 'd'].includes(s.gender) ? s.gender : 'd',
+      front: ['front', 'back'].includes(s.front) ? s.front : '', noGender: ['m', 'w'].includes(s.noGender) ? s.noGender : '',
+      avoid: Array.isArray(s.avoid) ? s.avoid.map(String) : [],
+      prefer: Array.isArray(s.prefer) ? s.prefer.map(String) : []};
+  });
+  students.forEach(s => { s.avoid = [...new Set(s.avoid)].filter(x => ids.has(x) && x !== s.id); s.prefer = [...new Set(s.prefer)].filter(x => ids.has(x) && x !== s.id); });
+  const tids = new Set();
+  const layout = o.layout.map(row => (Array.isArray(row) ? row : []).map(t => {
+    let id = String(t.id || uid()); while (tids.has(id)) id = uid(); tids.add(id);
+    return {id, size: clamp(parseInt(t.size) || 1, 1, 3), gap: t.gap !== false};
+  }));
+  if (!layout.length) layout.push([]);
+  const widest = Math.max(1, ...layout.map(r => r.reduce((a, t) => a + t.size, 0)));
+  const c = o.cfg || {};
+  const cfg = {rows: layout.length, maxWidth: Math.max(widest, clamp(parseInt(c.maxWidth) || widest, 1, 24)),
+    frontRows: clamp(parseInt(c.frontRows) || 2, 1, layout.length)};
+  const history = (Array.isArray(o.history) ? o.history : []).map(e => ({id: String(e.id || uid()), date: String(e.date || ''), label: String(e.label || 'Plan'),
+    pairs: (Array.isArray(e.pairs) ? e.pairs : []).filter(p => Array.isArray(p) && p.length === 2).map(p => [String(p[0]), String(p[1])]),
+    names: (e.names && typeof e.names === 'object') ? e.names : {}}));
+  const st = {title: String(o.title || ''), cfg, layout, students, assign: {}, locked: {}, history};
+  for (const [k, v] of Object.entries(o.assign || {})) st.assign[k] = String(v);
+  for (const k of Object.keys(o.locked || {})) if (o.locked[k]) st.locked[k] = true;
+  const old = state; state = st; cleanAssign(); state = old;
+  return st;
+}
+
+/* ---------- Geometrie / Nachbarschaft ---------- */
+function geo() {
+  const seats = [], nbr = {}, byKey = {};
+  state.layout.forEach((row, r) => {
+    let prev = null;
+    row.forEach(t => {
+      for (let s = 0; s < t.size; s++) {
+        const k = t.id + '.' + s;
+        const seat = {key: k, row: r, tbl: t, idx: s};
+        seats.push(seat); byKey[k] = seat; nbr[k] = [];
+        if (prev && (prev.tbl === t || prev.tbl.gap === false)) { nbr[prev.key].push(k); nbr[k].push(prev.key); }
+        prev = seat;
+      }
+    });
+  });
+  return {seats, nbr, byKey};
+}
+function stuMap() { const m = {}; state.students.forEach(s => m[s.id] = s); return m; }
+function cleanAssign() {
+  const g = geo(), ids = new Set(state.students.map(s => s.id)), seen = new Set();
+  for (const k of Object.keys(state.assign)) {
+    const sid = state.assign[k];
+    if (!g.byKey[k] || !ids.has(sid) || seen.has(sid)) { delete state.assign[k]; delete state.locked[k]; } else seen.add(sid);
+  }
+  for (const k of Object.keys(state.locked)) if (!state.assign[k]) delete state.locked[k];
+}
+
+/* ---------- Prüfung ---------- */
+function evaluate(assign, g, sm) {
+  const out = [], rows = state.layout.length, fr = state.cfg.frontRows;
+  for (const k of Object.keys(assign)) {
+    const a = sm[assign[k]], seat = g.byKey[k];
+    if (!a || !seat) continue;
+    if (a.front === 'front' && seat.row >= fr) out.push({key: k, type: 'front', sid: a.id, msg: `${a.name} soll vorne sitzen (sitzt in Reihe ${seat.row + 1})`});
+    if (a.front === 'back' && seat.row < rows - fr) out.push({key: k, type: 'back', sid: a.id, msg: `${a.name} soll hinten sitzen (sitzt in Reihe ${seat.row + 1})`});
+    for (const nk of g.nbr[k]) {
+      const b = sm[assign[nk]];
+      if (!b) continue;
+      if (a.avoid.includes(b.id) || b.avoid.includes(a.id))
+        out.push({key: k, type: 'avoid', pair: [a.id, b.id].sort().join(), msg: `${a.name} und ${b.name} sitzen nebeneinander (nicht erlaubt)`});
+      if (a.noGender && b.gender === a.noGender)
+        out.push({key: k, type: 'gender', msg: `${a.name} möchte nicht neben ${a.noGender === 'm' ? 'Jungen' : 'Mädchen'} sitzen (neben ${b.name})`});
+    }
+  }
+  return out;
+}
+
+function wishes(assign, g, sm) {
+  const pos = {}; for (const k of Object.keys(assign)) pos[assign[k]] = k;
+  let total = 0; const unmet = [];
+  for (const a of Object.values(sm)) for (const bid of a.prefer || []) {
+    const b = sm[bid]; if (!b || !pos[a.id] || !pos[b.id]) continue;
+    total++;
+    if (!g.nbr[pos[a.id]].includes(pos[b.id])) unmet.push(`${a.name} würde gern neben ${b.name} sitzen`);
+  }
+  return {total, unmet};
+}
+
+/* ---------- Historie ---------- */
+function pk(a, b) { return a < b ? a + '|' + b : b + '|' + a; }
+function histCount() {
+  const m = {};
+  for (const e of state.history) for (const [a, b] of e.pairs) { const k = pk(a, b); m[k] = (m[k] || 0) + 1; }
+  return m;
+}
+function repeats(assign, g, sm, hc) {
+  const out = [];
+  for (const k of Object.keys(assign)) {
+    const a = sm[assign[k]]; if (!a) continue;
+    for (const nk of g.nbr[k]) {
+      if (nk < k) continue;
+      const b = sm[assign[nk]]; if (!b) continue;
+      const n = hc[pk(a.id, b.id)];
+      if (n) out.push({key: k, key2: nk, a, b, n});
+    }
+  }
+  return out;
+}
+function applyPlan() {
+  const g = geo(), sm = stuMap(), pairs = [], names = {};
+  for (const k of Object.keys(state.assign)) {
+    const a = sm[state.assign[k]]; if (!a) continue;
+    names[a.id] = a.name;
+    for (const nk of g.nbr[k]) {
+      if (nk < k) continue;
+      const b = sm[state.assign[nk]];
+      if (b) { pairs.push([a.id, b.id]); names[b.id] = b.name; }
+    }
+  }
+  if (!pairs.length) return toast('Kein Nachbarpaar vorhanden – erst Schüler platzieren.');
+  state.history.push({id: uid(), date: new Date().toISOString(), label: `${state.title || 'Plan'} #${state.history.length + 1}`, pairs, names});
+  save(); render();
+  toast(`Plan angewandt: ${pairs.length} Nachbarpaare in der Historie gespeichert.`);
+}
+
+/* ---------- Zufallsverteilung ---------- */
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function generate() {
+  cleanAssign();
+  const g = geo(), sm = stuMap(), fixed = {};
+  for (const k of Object.keys(state.locked)) if (state.assign[k] && g.byKey[k]) fixed[k] = state.assign[k];
+  const fixedIds = new Set(Object.values(fixed));
+  const free = g.seats.filter(s => !fixed[s.key]);
+  const rem = state.students.filter(s => !fixedIds.has(s.id)).map(s => s.id);
+  const N = Math.max(free.length, rem.length);
+  let best = null, bestCost = Infinity;
+  const hc = histCount();
+  const score = m => evaluate(m, g, sm).length * 10 + wishes(m, g, sm).unmet.length + repeats(m, g, sm, hc).reduce((t, r) => t + r.n, 0) * 3;
+  const build = items => { const m = {...fixed}; for (let i = 0; i < free.length; i++) if (items[i]) m[free[i].key] = items[i]; return m; };
+  for (let attempt = 0; attempt < 12 && bestCost > 0; attempt++) {
+    const items = shuffle(rem.concat(Array(N - rem.length).fill(null)));
+    let cost = score(build(items)), T = 6;
+    if (cost < bestCost) { bestCost = cost; best = items.slice(); }
+    for (let it = 0; it < 4000 && cost > 0; it++) {
+      const i = rand(N), j = rand(N);
+      if (i === j || items[i] === items[j]) continue;
+      [items[i], items[j]] = [items[j], items[i]];
+      const c = score(build(items));
+      if (c <= cost || Math.random() < Math.exp((cost - c) / T)) {
+        cost = c;
+        if (cost < bestCost) { bestCost = cost; best = items.slice(); }
+      } else [items[i], items[j]] = [items[j], items[i]];
+      T = Math.max(0.3, T * 0.999);
+    }
+  }
+  state.assign = best ? build(best) : {...fixed};
+  cleanAssign();
+  return {hard: evaluate(state.assign, g, sm).length, unmet: wishes(state.assign, g, sm).unmet.length, reps: repeats(state.assign, g, sm, hc).length};
+}
+
+/* ---------- Manuelles Verschieben ---------- */
+function unlock(k) { delete state.locked[k]; }
+function swapSeats(a, b) {
+  const va = state.assign[a], vb = state.assign[b];
+  if (vb) state.assign[a] = vb; else delete state.assign[a];
+  if (va) state.assign[b] = va; else delete state.assign[b];
+  unlock(a); unlock(b);
+}
+function placeStudent(sid, toKey) {
+  let from = null;
+  for (const k of Object.keys(state.assign)) if (state.assign[k] === sid) from = k;
+  if (from === toKey) return;
+  const occ = state.assign[toKey];
+  if (from) { if (occ) state.assign[from] = occ; else delete state.assign[from]; unlock(from); }
+  state.assign[toKey] = sid; unlock(toKey);
+}
+function unplaceSeat(k) { delete state.assign[k]; unlock(k); }
+function dropOn(data, target) { // target: seatKey or 'pool'
+  const [kind, v] = data.split(':');
+  if (target === 'pool') { if (kind === 'seat') unplaceSeat(v); }
+  else if (kind === 'seat') { if (v !== target) swapSeats(v, target); }
+  else if (kind === 'stu') placeStudent(v, target);
+  sel = null; save(); render();
+}
+
+/* ---------- Plan zeichnen ---------- */
+function seatWidth(print) {
+  if (!print) return 92;
+  let sw = 140;
+  state.layout.forEach(row => {
+    const n = row.reduce((a, t) => a + t.size, 0); if (!n) return;
+    const extra = row.length * 22 + 30;
+    sw = Math.min(sw, (1000 - extra) / n);
+  });
+  return Math.max(40, Math.floor(sw));
+}
+function planDOM(mode) { // 'edit' | 'print' | 'preview'
+  const g = geo(), sm = stuMap(), print = mode === 'print', edit = mode === 'edit';
+  const issues = edit ? evaluate(state.assign, g, sm) : [];
+  const bad = {}; issues.forEach(i => (bad[i.key] = bad[i.key] || []).push(i.msg));
+  const rk = new Set(); if (edit) repeats(state.assign, g, sm, histCount()).forEach(r => { rk.add(r.key); rk.add(r.key2); });
+  const root = h('div', {class: 'plan', style: `--sw:${seatWidth(print)}px`});
+  root.append(h('div', {class: 'board'}, 'TAFEL / LEHRERPULT'));
+  state.layout.forEach((row, r) => {
+    const rowEl = h('div', {class: 'prow'}, print ? null : h('div', {class: 'rlabel'}, r + 1));
+    row.forEach(t => {
+      const tb = h('div', {class: 'tbl' + (t.gap ? '' : ' nogap')});
+      for (let s = 0; s < t.size; s++) {
+        const key = t.id + '.' + s, st = sm[state.assign[key]];
+        const cls = 'seat ' + (mode === 'preview' ? 'empty' : st ? 'g-' + st.gender : 'empty') + (bad[key] ? ' bad' : '') + (rk.has(key) ? ' rep' : '') + (edit && sel && sel.k === 'seat' && sel.v === key ? ' sel' : '');
+        const el = h('div', {class: cls, title: bad[key] ? bad[key].join('\n') : (st ? st.name : '')}, st && mode !== 'preview' ? st.name : '');
+        if (edit) {
+          el.setAttribute('role', 'button'); el.tabIndex = 0;
+          if (st) {
+            el.draggable = true;
+            el.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', 'seat:' + key); e.dataTransfer.effectAllowed = 'move'; });
+            el.append(h('span', {class: 'lock' + (state.locked[key] ? ' on' : ''), title: 'Platz fixieren (bleibt beim Neuverteilen)',
+              onclick: e => { e.stopPropagation(); if (state.locked[key]) delete state.locked[key]; else state.locked[key] = true; save(); render(); }}, state.locked[key] ? '🔒' : '🔓'));
+          }
+          if (bad[key]) el.append(h('span', {class: 'warn'}, '⚠'));
+          el.addEventListener('click', () => {
+            if (!sel) { sel = {k: 'seat', v: key}; }
+            else if (sel.k === 'seat') { if (sel.v !== key) swapSeats(sel.v, key); sel = null; }
+            else { placeStudent(sel.v, key); sel = null; }
+            save(); render();
+          });
+          el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('over'); });
+          el.addEventListener('dragleave', () => el.classList.remove('over'));
+          el.addEventListener('drop', e => { e.preventDefault(); dropOn(e.dataTransfer.getData('text/plain'), key); });
+        }
+        tb.append(el);
+      }
+      rowEl.append(tb);
+    });
+    root.append(rowEl);
+  });
+  return root;
+}
+
+/* ---------- Tab: Sitzplan ---------- */
+function renderPlan(v) {
+  cleanAssign();
+  const g = geo(), sm = stuMap();
+  const issues = evaluate(state.assign, g, sm);
+  const reps = repeats(state.assign, g, sm, histCount());
+  const seen = new Set(), list = [];
+  issues.forEach(i => { const k = i.type === 'avoid' ? i.type + i.pair : i.type + i.sid + i.msg; if (!seen.has(k)) { seen.add(k); list.push(i.msg); } });
+  const placed = new Set(Object.values(state.assign));
+  const unplaced = state.students.filter(s => !placed.has(s.id));
+  const nSeats = g.seats.length;
+
+  const statusEl = !state.students.length ? h('span', {class: 'status info'}, 'Noch keine Schüler – im Tab „Schüler“ anlegen')
+    : list.length ? h('span', {class: 'status warn'}, `⚠ ${list.length} Regelverstoß${list.length > 1 ? 'e' : ''}`)
+    : h('span', {class: 'status ok'}, '✓ Alle Regeln erfüllt');
+
+  v.append(h('div', {class: 'bar'},
+    h('button', {class: 'btn pri', onclick: () => {
+      if (!state.students.length) return toast('Bitte zuerst Schüler anlegen.');
+      const c = generate(); sel = null; save(); render();
+      toast(c.hard ? `Neu verteilt – noch ${c.hard} Verstoß/Verstöße (Regeln zu streng?)` : c.reps ? `Neu verteilt – Regeln erfüllt, aber ${c.reps} Nachbarpaar(e) saßen schon früher nebeneinander` : c.unmet ? `Neu verteilt – Regeln erfüllt, ${c.unmet} Wunsch/Wünsche offen` : 'Neu verteilt – alle Regeln und Wünsche erfüllt ✓');
+    }}, '🎲 Zufällig neu verteilen'),
+    h('button', {class: 'btn', onclick: applyPlan, title: 'Merkt sich, wer in diesem Plan nebeneinander sitzt'}, '✅ Plan anwenden'),
+    h('button', {class: 'btn', onclick: () => { state.assign = {}; state.locked = {}; sel = null; save(); render(); }}, 'Alle leeren'),
+    h('button', {class: 'btn', onclick: () => { state.locked = {}; save(); render(); }}, '🔓 Fixierungen lösen'),
+    statusEl,
+    reps.length ? h('span', {class: 'status info'}, `🔁 ${reps.length} Wiederholung${reps.length > 1 ? 'en' : ''}`) : null,
+    h('span', {class: 'grow'}),
+    h('input', {type: 'text', placeholder: 'Titel (z. B. Klasse 3b)', value: state.title, style: 'width:190px',
+      oninput: e => { state.title = e.target.value; save(); }}),
+    h('button', {class: 'btn', onclick: doPrint}, '🖨 Drucken'),
+    h('button', {class: 'btn', onclick: savePrintHtml}, '⬇ Druckversion (HTML)')
+  ));
+  if (state.students.length > nSeats) v.append(h('div', {class: 'status warn', style: 'margin-bottom:10px;border-radius:8px'}, `Nur ${nSeats} Sitze für ${state.students.length} Schüler – im Tab „Raum“ erweitern.`));
+  v.append(h('div', {class: 'hint', style: 'margin-bottom:8px'}, 'Zwei Plätze nacheinander anklicken = tauschen · Schüler aus „Nicht platziert“ anklicken, dann Platz anklicken · oder ziehen · 🔒 hält einen Platz beim Neuverteilen fest. Esc hebt die Auswahl auf.'));
+
+  const pool = h('div', {class: 'pool'}, unplaced.length ? unplaced.map(s => h('span', {
+    class: 'chip g-' + s.gender + (sel && sel.k === 'stu' && sel.v === s.id ? ' sel' : ''), draggable: true,
+    ondragstart: e => { e.dataTransfer.setData('text/plain', 'stu:' + s.id); },
+    onclick: () => { sel = (sel && sel.k === 'stu' && sel.v === s.id) ? null : {k: 'stu', v: s.id}; render(); }
+  }, s.name)) : h('span', {class: 'hint'}, 'Alle platziert ✓'));
+  const poolCard = h('div', {class: 'card', onclick: e => {
+    if (e.target.closest('.chip')) return;
+    if (sel && sel.k === 'seat') { unplaceSeat(sel.v); sel = null; save(); render(); }
+  }, ondragover: e => e.preventDefault(), ondrop: e => { e.preventDefault(); dropOn(e.dataTransfer.getData('text/plain'), 'pool'); }},
+    h('h3', {}, `Nicht platziert (${unplaced.length})`), pool,
+    sel && sel.k === 'seat' ? h('div', {class: 'hint', style: 'margin-top:6px'}, 'Hierher klicken/ziehen, um den ausgewählten Schüler vom Platz zu nehmen.') : null);
+  const repCard = reps.length ? h('div', {class: 'card'}, h('h3', {}, `🔁 Saßen schon nebeneinander (${reps.length})`),
+    h('ul', {class: 'reps'}, reps.map(r => h('li', {}, `${r.a.name} saß schon in ${r.n} früheren ${r.n > 1 ? 'Plänen' : 'Plan'} neben ${r.b.name}`)))) : null;
+  const wi = wishes(state.assign, g, sm);
+  const wishCard = wi.total ? h('div', {class: 'card'}, h('h3', {}, `💚 Wünsche: ${wi.total - wi.unmet.length} von ${wi.total} erfüllt`),
+    wi.unmet.length ? h('ul', {class: 'wishes'}, wi.unmet.map(m => h('li', {}, m))) : h('div', {class: 'hint'}, 'Alle Wünsche erfüllt.')) : null;
+  const issueCard = h('div', {class: 'card'}, h('h3', {}, 'Prüfung'),
+    list.length ? h('ul', {class: 'issues'}, list.map(m => h('li', {}, m))) : h('div', {class: 'hint'}, state.students.length ? 'Keine Verstöße.' : '–'),
+    h('div', {class: 'hint', style: 'margin-top:8px'}, `„Vorne“ = Reihe 1–${state.cfg.frontRows}, „hinten“ = die letzten ${state.cfg.frontRows} Reihen. Nachbarn = nebeneinander am selben Tisch (oder ohne Lücke).`));
+  v.append(h('div', {class: 'layout'}, h('div', {class: 'card scroll'}, planDOM('edit')), h('div', {}, poolCard, issueCard, repCard, wishCard)));
+}
+
+/* ---------- Drucken ---------- */
+function printDOM() {
+  const wrap = h('div', {},
+    h('div', {class: 'ptitle'}, state.title || 'Sitzplan'),
+    h('div', {class: 'psub'}, `${state.students.length} Schüler · Stand ${new Date().toLocaleDateString('de-AT')}`),
+    planDOM('print'));
+  return wrap;
+}
+function doPrint() {
+  const pa = $('#printArea'); pa.replaceChildren(printDOM());
+  try { window.print(); } catch (e) {}
+  toast('Falls kein Druckdialog erscheint: „Druckversion (HTML)“ speichern und im Browser öffnen.');
+}
+function printHtml() {
+  const css = $('#css').textContent;
+  return '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>' + (state.title || 'Sitzplan').replace(/[<&]/g, '') +
+    '</title><style>' + css + '</style></head><body class="printdoc"><div id="printArea">' + printDOM().outerHTML +
+    '</div><script>onload=function(){setTimeout(function(){print()},300)}<\/script></body></html>';
+}
+function savePrintHtml() { saveFile('sitzplan-druck.html', printHtml(), 'text/html'); }
+
+/* ---------- Dateien ---------- */
+let dl = null;
+try { if (window.claude && claude.use) claude.use('downloads').then(d => { dl = d; }).catch(() => {}); } catch (e) {}
+async function saveFile(name, text, mime) {
+  if (dl) {
+    try { await dl.save({filename: name, data: text}); toast('Gespeichert / Download angeboten.'); }
+    catch (e) { if (!e || e.code !== 'declined') toast('Speichern hier nicht möglich – Text kopieren (Tab „Daten“).'); }
+    return;
+  }
+  try {
+    const a = h('a', {href: URL.createObjectURL(new Blob([text], {type: mime})), download: name});
+    document.body.append(a); a.click(); a.remove(); toast('Datei heruntergeladen.');
+  } catch (e) { toast('Download nicht möglich – Text kopieren (Tab „Daten“).'); }
+}
+
+/* ---------- Tab: Schüler ---------- */
+function renderStudents(v) {
+  const sm = stuMap();
+  const nameIn = h('input', {type: 'text', id: 'newName', placeholder: 'Name eingeben und Enter', style: 'width:220px'});
+  const genIn = h('select', {id: 'newGen'}, opt('m', 'Junge'), opt('w', 'Mädchen'), opt('d', 'divers'));
+  const add = () => {
+    const n = nameIn.value.trim(); if (!n) return;
+    state.students.push({id: uid(), name: n, gender: genIn.value, front: '', noGender: '', avoid: [], prefer: []});
+    const gv = genIn.value; save(); render(); $('#newGen').value = gv; $('#newName').focus();
+  };
+  nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
+  const bulk = h('textarea', {rows: 5, placeholder: 'Ein Schüler pro Zeile, Geschlecht optional:\nAnna Berger, w\nBen Huber, m\nCleo Maier'});
+  v.append(h('div', {class: 'card'}, h('h3', {}, 'Schüler hinzufügen'),
+    h('div', {class: 'bar'}, nameIn, genIn, h('button', {class: 'btn pri', onclick: add}, 'Hinzufügen'),
+      h('button', {class: 'btn', onclick: () => { state.students.sort((a, b) => a.name.localeCompare(b.name, 'de')); save(); render(); }}, 'A–Z sortieren')),
+    h('details', {}, h('summary', {class: 'hint', style: 'cursor:pointer'}, 'Mehrere auf einmal einfügen'), bulk,
+      h('button', {class: 'btn', style: 'margin-top:6px', onclick: () => {
+        let n = 0;
+        bulk.value.split(/\n/).forEach(line => {
+          const parts = line.split(/[,;\t]/).map(x => x.trim()).filter(Boolean); if (!parts.length) return;
+          let gender = $('#newGen').value;
+          if (parts.length > 1) { const t = parts[parts.length - 1].toLowerCase(); if (['m', 'j', 'junge', 'männlich'].includes(t)) gender = 'm'; else if (['w', 'f', 'mädchen', 'weiblich'].includes(t)) gender = 'w'; else if (['d', 'divers'].includes(t)) gender = 'd'; if (['m','j','junge','männlich','w','f','mädchen','weiblich','d','divers'].includes(t)) parts.pop(); }
+          state.students.push({id: uid(), name: parts.join(' '), gender, front: '', noGender: '', avoid: [], prefer: []}); n++;
+        });
+        save(); render(); toast(n + ' Schüler hinzugefügt.');
+      }}, 'Alle hinzufügen'))));
+
+  const card = h('div', {class: 'card'}, h('h3', {}, `Schüler & Regeln (${state.students.length})`));
+  if (!state.students.length) card.append(h('div', {class: 'hint'}, 'Noch niemand angelegt.'));
+  state.students.forEach(s => {
+    const rev = state.students.filter(o => o.avoid.includes(s.id) && !s.avoid.includes(o.id));
+    const chips = [
+      ...s.avoid.map(id => sm[id] && h('span', {class: 'chip g-' + sm[id].gender}, sm[id].name,
+        h('button', {title: 'Regel entfernen', onclick: () => { s.avoid = s.avoid.filter(x => x !== id); save(); render(); }}, '✕'))),
+      ...rev.map(o => h('span', {class: 'chip rev g-' + o.gender, title: o.name + ' hat diese Regel eingetragen'}, o.name,
+        h('button', {title: 'Regel entfernen', onclick: () => { o.avoid = o.avoid.filter(x => x !== s.id); save(); render(); }}, '✕')))
+    ];
+    const candidates = state.students.filter(o => o.id !== s.id && !s.avoid.includes(o.id) && !o.avoid.includes(s.id) && !s.prefer.includes(o.id) && !o.prefer.includes(s.id));
+    const pchips = s.prefer.map(id => sm[id] && h('span', {class: 'chip wish g-' + sm[id].gender}, '💚 ' + sm[id].name,
+      h('button', {title: 'Wunsch entfernen', onclick: () => { s.prefer = s.prefer.filter(x => x !== id); save(); render(); }}, '✕')));
+    const pcand = state.students.filter(o => o.id !== s.id && !s.avoid.includes(o.id) && !o.avoid.includes(s.id) && !s.prefer.includes(o.id));
+    const psel = h('select', {onchange: e => { if (e.target.value) { s.prefer.push(e.target.value); save(); render(); } }},
+      opt('', '+ Schüler wählen …'), pcand.map(o => opt(o.id, o.name)));
+    const sel2 = h('select', {onchange: e => { if (e.target.value) { s.avoid.push(e.target.value); save(); render(); } }},
+      opt('', '+ Schüler wählen …'), candidates.map(o => opt(o.id, o.name)));
+    const fld = (cap, ...c) => h('div', {class: 'fld'}, h('span', {class: 'cap'}, cap), ...c);
+    card.append(h('div', {class: 'stu'},
+      fld('Name', h('input', {type: 'text', value: s.name, oninput: e => { s.name = e.target.value; save(); }})),
+      fld('Geschlecht', h('select', {onchange: e => { s.gender = e.target.value; save(); }}, opt('m', 'Junge', s.gender === 'm'), opt('w', 'Mädchen', s.gender === 'w'), opt('d', 'divers', s.gender === 'd'))),
+      fld('Sitzposition', h('select', {onchange: e => { s.front = e.target.value; save(); }}, opt('', 'egal', !s.front), opt('front', 'eher vorne', s.front === 'front'), opt('back', 'eher hinten', s.front === 'back'))),
+      fld('Nicht neben Geschlecht', h('select', {onchange: e => { s.noGender = e.target.value; save(); }}, opt('', 'egal', !s.noGender), opt('m', 'Jungen', s.noGender === 'm'), opt('w', 'Mädchen', s.noGender === 'w'))),
+      fld('Nicht neben bestimmten Schülern', h('div', {class: 'avoidbox'}, chips, sel2)),
+      fld('💚 Sitzt gern neben (Wunsch)', h('div', {class: 'avoidbox'}, pchips, psel)),
+      h('button', {class: 'btn sm del', title: 'Schüler löschen', onclick: ev => {
+        const btn = ev.currentTarget;
+        if (btn.dataset.armed !== '1') {
+          btn.dataset.armed = '1'; btn.textContent = `„${s.name}“ wirklich löschen?`; btn.style.cssText = 'background:#fbe6e3;border-color:#c0392b;color:#c0392b';
+          setTimeout(() => { if (btn.isConnected) { btn.dataset.armed = ''; btn.textContent = '🗑'; btn.style.cssText = ''; } }, 4000);
+          return;
+        }
+        state.students = state.students.filter(o => o.id !== s.id); state.students.forEach(o => { o.avoid = o.avoid.filter(x => x !== s.id); o.prefer = o.prefer.filter(x => x !== s.id); });
+        cleanAssign(); save(); render();
+      }}, '🗑')));
+  });
+  v.append(card);
+}
+
+/* ---------- Tab: Raum ---------- */
+function rowSeats(row) { return row.reduce((a, t) => a + t.size, 0); }
+function renderRoom(v) {
+  const c = state.cfg;
+  const num = (label, val, min, max, fn) => h('label', {style: 'display:flex;align-items:center;gap:6px'}, label,
+    h('input', {type: 'number', class: 'num', min, max, value: val, onchange: e => { fn(clamp(parseInt(e.target.value) || min, min, max)); cleanAssign(); save(); render(); }}));
+  v.append(h('div', {class: 'card'}, h('h3', {}, 'Raumgröße'),
+    h('div', {class: 'bar'},
+      num('Reihen', c.rows, 1, 15, n => { while (state.layout.length < n) state.layout.push(fillRow(c.maxWidth, 2)); state.layout.length = n; c.rows = n; c.frontRows = Math.min(c.frontRows, n); }),
+      num('Max. Breite (Sitze pro Reihe)', c.maxWidth, 1, 24, n => { c.maxWidth = n; }),
+      num('„Vorne“ = erste N Reihen', c.frontRows, 1, c.rows, n => { c.frontRows = n; })),
+    h('div', {class: 'bar'}, h('span', {class: 'hint'}, 'Alle Reihen automatisch füllen mit:'),
+      [1, 2, 3].map(sz => h('button', {class: 'btn sm', onclick: () => { state.layout = state.layout.map(() => fillRow(c.maxWidth, sz)); cleanAssign(); save(); render(); }}, TN[sz] + 'tischen')),
+      h('button', {class: 'btn sm', onclick: () => { const first = state.layout[0]; state.layout = state.layout.map(() => first.map(t => ({...t, id: uid()}))); cleanAssign(); save(); render(); }}, 'Reihe 1 auf alle kopieren'))));
+
+  const card = h('div', {class: 'card'}, h('h3', {}, 'Reihen (1 = vorne an der Tafel)'));
+  state.layout.forEach((row, r) => {
+    const n = rowSeats(row);
+    card.append(h('div', {class: 'rowed'}, h('b', {style: 'width:60px'}, 'Reihe ' + (r + 1)),
+      row.map((t, i) => h('span', {class: 'tchip'}, TN[t.size],
+        h('button', {title: 'nach links', onclick: () => { if (i > 0) { [row[i - 1], row[i]] = [row[i], row[i - 1]]; save(); render(); } }}, '◀'),
+        h('button', {title: 'nach rechts', onclick: () => { if (i < row.length - 1) { [row[i + 1], row[i]] = [row[i], row[i + 1]]; save(); render(); } }}, '▶'),
+        h('label', {title: 'Lücke (Gang) nach diesem Tisch. Ohne Lücke gelten die Sitzenden als Nachbarn.'}, h('input', {type: 'checkbox', checked: t.gap, onchange: e => { t.gap = e.target.checked; save(); render(); }}), 'Lücke'),
+        h('button', {title: 'Tisch entfernen', onclick: () => { row.splice(i, 1); cleanAssign(); save(); render(); }}, '✕'))),
+      h('span', {class: 'grow'}),
+      [1, 2, 3].map(sz => h('button', {class: 'btn sm', disabled: n + sz > c.maxWidth, onclick: () => { row.push({id: uid(), size: sz, gap: true}); save(); render(); }}, '+ ' + TN[sz])),
+      h('span', {class: n > c.maxWidth ? 'status warn' : 'hint'}, `${n}/${c.maxWidth} Sitze`)));
+  });
+  v.append(card);
+  v.append(h('div', {class: 'card scroll'}, h('h3', {}, 'Vorschau'), planDOM('preview')));
+  const total = geo().seats.length;
+  v.append(h('div', {class: 'hint'}, `Gesamt: ${total} Sitze · ${state.students.length} Schüler`));
+}
+
+/* ---------- Tab: Historie ---------- */
+function renderHistory(v) {
+  const sm = stuMap();
+  v.append(h('div', {class: 'card'}, h('h3', {}, `Historie (${state.history.length} angewandte Pläne)`),
+    h('div', {class: 'hint'}, 'Mit „✅ Plan anwenden“ im Sitzplan-Tab wird gespeichert, wer neben wem sitzt. Beim Neuverteilen werden solche Paare möglichst vermieden; sitzen sie trotzdem wieder nebeneinander, erscheint eine Warnung.')));
+  if (!state.history.length) return v.append(h('div', {class: 'hint'}, 'Noch nichts angewandt.'));
+  const nm = (e, id) => (sm[id] && sm[id].name) || e.names[id] || '(gelöscht)';
+  [...state.history].reverse().forEach(e => {
+    let armed = false;
+    const del = h('button', {class: 'btn sm', onclick: () => {
+      if (!armed) { armed = true; del.textContent = 'Wirklich löschen?'; setTimeout(() => { armed = false; del.textContent = '🗑 Löschen'; }, 3000); return; }
+      state.history = state.history.filter(x => x.id !== e.id); save(); render();
+    }}, '🗑 Löschen');
+    const d = e.date ? new Date(e.date).toLocaleString('de-AT', {dateStyle: 'medium', timeStyle: 'short'}) : '';
+    v.append(h('div', {class: 'hist'},
+      h('div', {class: 'bar', style: 'margin:0'},
+        h('input', {type: 'text', value: e.label, style: 'width:220px', oninput: ev => { e.label = ev.target.value; save(); }}),
+        h('span', {class: 'hint'}, `${d} · ${e.pairs.length} Paare`), h('span', {class: 'grow'}), del),
+      h('details', {}, h('summary', {class: 'hint', style: 'cursor:pointer;margin-top:6px'}, 'Paare anzeigen'),
+        h('div', {class: 'pool', style: 'margin-top:6px'}, e.pairs.map(([a, b]) => h('span', {class: 'chip'}, `${nm(e, a)} ↔ ${nm(e, b)}`))))));
+  });
+}
+
+/* ---------- Tab: Daten ---------- */
+function exportObj() {
+  return {format: 'sitzplan', version: 1, title: state.title, cfg: state.cfg, layout: state.layout, students: state.students, assign: state.assign, locked: state.locked, history: state.history};
+}
+function renderData(v) {
+  const ta = h('textarea', {rows: 16, spellcheck: 'false'});
+  ta.value = JSON.stringify(exportObj(), null, 2);
+  const file = h('input', {type: 'file', accept: '.json,application/json', style: 'display:none', onchange: async e => {
+    const f = e.target.files[0]; if (!f) return; ta.value = await f.text(); doImport(ta.value); e.target.value = '';
+  }});
+  v.append(h('div', {class: 'card'}, h('h3', {}, 'Export / Import (JSON)'),
+    h('div', {class: 'hint', style: 'margin-bottom:8px'}, 'Enthält Raum, Schüler, Regeln, Wünsche, die aktuelle Sitzordnung, fixierte Plätze und die Historie. Beim Import wird der aktuelle Stand ersetzt.'),
+    h('div', {class: 'bar'},
+      h('button', {class: 'btn pri', onclick: () => saveFile('sitzplan.json', JSON.stringify(exportObj(), null, 2), 'application/json')}, '⬇ Als Datei speichern'),
+      h('button', {class: 'btn', onclick: async () => { try { await navigator.clipboard.writeText(ta.value); toast('In Zwischenablage kopiert.'); } catch (e) { ta.select(); toast('Automatisches Kopieren nicht möglich – Text ist markiert, bitte manuell kopieren.'); } }}, 'Kopieren'),
+      h('button', {class: 'btn', onclick: () => file.click()}, '⬆ Datei importieren …'),
+      h('button', {class: 'btn', onclick: () => doImport(ta.value)}, 'Aus Textfeld importieren'),
+      h('span', {class: 'grow'}),
+      h('button', {class: 'btn', onclick: () => { state = defaultState(); sel = null; save(); render(); toast('Zurückgesetzt.'); }}, 'Alles zurücksetzen')),
+    file, ta));
+}
+function doImport(text) {
+  try {
+    state = normalize(JSON.parse(text)); sel = null; save(); render();
+    toast(`Importiert: ${state.students.length} Schüler, ${geo().seats.length} Sitze.`);
+  } catch (e) { toast('Import fehlgeschlagen: ' + e.message); }
+}
+
+/* ---------- Haupt ---------- */
+const TABS = [['plan', '🪑 Sitzplan'], ['students', '👥 Schüler'], ['room', '📐 Raum'], ['history', '📜 Historie'], ['data', '💾 Daten']];
+function render() {
+  const tb = $('#tabs'); tb.replaceChildren(...TABS.map(([k, l]) => h('button', {class: 'tab' + (tab === k ? ' active' : ''), onclick: () => { tab = k; sel = null; render(); }}, l)));
+  const v = $('#view'); v.replaceChildren();
+  ({plan: renderPlan, students: renderStudents, room: renderRoom, history: renderHistory, data: renderData})[tab](v);
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && sel) { sel = null; render(); } });
+load(); render();
+</script>
+</body>
+</html>
