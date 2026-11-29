@@ -37,6 +37,10 @@ textarea{width:100%;font-family:ui-monospace,Menlo,monospace;font-size:12px}
 .scroll{overflow-x:auto}
 /* Plan */
 .plan{display:flex;flex-direction:column;align-items:center;gap:12px;padding:6px;min-width:min-content}
+.plan.teacher{flex-direction:column-reverse}
+.plan.teacher .prow{flex-direction:row-reverse}
+.plan.teacher .tbl{flex-direction:row-reverse;margin-right:0;margin-left:18px}
+.plan.teacher .tbl.nogap{margin-left:4px}
 .board{background:#3d5a4a;color:#fff;border-radius:6px;padding:6px 60px;font-size:13px;letter-spacing:.08em}
 .prow{display:flex;align-items:center;gap:0}
 .rlabel{width:26px;color:var(--mute);font-size:12px;text-align:right;padding-right:6px;flex:none}
@@ -359,12 +363,12 @@ function seatWidth(print) {
   });
   return Math.max(40, Math.floor(sw));
 }
-function planDOM(mode) { // 'edit' | 'print' | 'preview'
+function planDOM(mode, teacher) { // 'edit' | 'print' | 'preview'
   const g = geo(), sm = stuMap(), print = mode === 'print', edit = mode === 'edit';
   const issues = edit ? evaluate(state.assign, g, sm) : [];
   const bad = {}; issues.forEach(i => (bad[i.key] = bad[i.key] || []).push(i.msg));
   const rk = new Set(); if (edit) repeats(state.assign, g, sm, histCount()).forEach(r => { rk.add(r.key); rk.add(r.key2); });
-  const root = h('div', {class: 'plan', style: `--sw:${seatWidth(print)}px`});
+  const root = h('div', {class: 'plan' + (teacher ? ' teacher' : ''), style: `--sw:${seatWidth(print)}px`});
   root.append(h('div', {class: 'board'}, 'TAFEL / LEHRERPULT'));
   state.layout.forEach((row, r) => {
     const rowEl = h('div', {class: 'prow'}, print ? null : h('div', {class: 'rlabel'}, r + 1));
@@ -432,8 +436,10 @@ function renderPlan(v) {
     h('span', {class: 'grow'}),
     h('input', {type: 'text', placeholder: 'Titel (z. B. Klasse 3b)', value: state.title, style: 'width:190px',
       oninput: e => { state.title = e.target.value; save(); }}),
-    h('button', {class: 'btn', onclick: doPrint}, '🖨 Drucken'),
-    h('button', {class: 'btn', onclick: savePrintHtml}, '⬇ Druckversion (HTML)')
+    h('button', {class: 'btn', onclick: () => doPrint('student')}, '🖨 Schülersicht'),
+    h('button', {class: 'btn', onclick: () => doPrint('teacher')}, '🖨 Lehrersicht'),
+    h('button', {class: 'btn', onclick: () => savePrintHtml('student')}, '⬇ HTML (Schülersicht)'),
+    h('button', {class: 'btn', onclick: () => savePrintHtml('teacher')}, '⬇ HTML (Lehrersicht)')
   ));
   if (state.students.length > nSeats) v.append(h('div', {class: 'status warn', style: 'margin-bottom:10px;border-radius:8px'}, `Nur ${nSeats} Sitze für ${state.students.length} Schüler – im Tab „Raum“ erweitern.`));
   v.append(h('div', {class: 'hint', style: 'margin-bottom:8px'}, 'Zwei Plätze nacheinander anklicken = tauschen · Schüler aus „Nicht platziert“ anklicken, dann Platz anklicken · oder ziehen · 🔒 hält einen Platz beim Neuverteilen fest. Esc hebt die Auswahl auf.'));
@@ -461,25 +467,31 @@ function renderPlan(v) {
 }
 
 /* ---------- Drucken ---------- */
-function printDOM() {
+function printDOM(view) {
+  const teacher = view === 'teacher';
+  const label = teacher ? 'Lehrersicht' : 'Schülersicht';
   const wrap = h('div', {},
     h('div', {class: 'ptitle'}, state.title || 'Sitzplan'),
-    h('div', {class: 'psub'}, `${state.students.length} Schüler · Stand ${new Date().toLocaleDateString('de-AT')}`),
-    planDOM('print'));
+    h('div', {class: 'psub'}, `${state.students.length} Schüler · Stand ${new Date().toLocaleDateString('de-AT')} · ${label}`),
+    planDOM('print', teacher));
   return wrap;
 }
-function doPrint() {
-  const pa = $('#printArea'); pa.replaceChildren(printDOM());
+function doPrint(view = 'student') {
+  const pa = $('#printArea'); pa.replaceChildren(printDOM(view));
   try { window.print(); } catch (e) {}
-  toast('Falls kein Druckdialog erscheint: „Druckversion (HTML)“ speichern und im Browser öffnen.');
+  toast('Falls kein Druckdialog erscheint: „HTML“ speichern und im Browser öffnen.');
 }
-function printHtml() {
+function printHtml(view = 'student') {
   const css = $('#css').textContent;
-  return '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>' + (state.title || 'Sitzplan').replace(/[<&]/g, '') +
-    '</title><style>' + css + '</style></head><body class="printdoc"><div id="printArea">' + printDOM().outerHTML +
+  const label = view === 'teacher' ? 'Lehrersicht' : 'Schülersicht';
+  return '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>' + (state.title || 'Sitzplan').replace(/[<&]/g, '') + ' (' + label + ')' +
+    '</title><style>' + css + '</style></head><body class="printdoc"><div id="printArea">' + printDOM(view).outerHTML +
     '</div><script>onload=function(){setTimeout(function(){print()},300)}<\/script></body></html>';
 }
-function savePrintHtml() { saveFile('sitzplan-druck.html', printHtml(), 'text/html'); }
+function savePrintHtml(view = 'student') {
+  const suffix = view === 'teacher' ? 'lehrersicht' : 'schuelersicht';
+  saveFile(`sitzplan-${suffix}.html`, printHtml(view), 'text/html');
+}
 
 /* ---------- Dateien ---------- */
 let dl = null;
